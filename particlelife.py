@@ -86,3 +86,48 @@ class ParticleLife:
         dx -= self.box * np.round(dx / self.box)
         dy -= self.box * np.round(dy / self.box)
         r = np.sqrt(dx * dx + dy * dy) + 1e-9
+
+        within = r < self.r_max
+        rn = r / self.r_max  # normalized distance 0..1
+
+        a_mat = self.matrix[self.species[:, None], self.species[None, :]]
+
+        # piecewise force curve: hard repulsion inside beta, attraction/
+        # repulsion (sign from matrix) in a triangular bump from beta..1
+        f = np.zeros_like(r)
+        inner = rn < self.beta
+        f_inner = (rn / self.beta - 1.0)
+        mid = (~inner) & within
+        f_mid = a_mat * (1 - np.abs(2 * rn - 1 - self.beta) / (1 - self.beta))
+
+        f = np.where(inner, f_inner, np.where(mid, f_mid, 0.0))
+        np.fill_diagonal(f, 0.0)
+
+        fx = -(f * dx / r).sum(axis=1)
+        fy = -(f * dy / r).sum(axis=1)
+
+        self.vel[:, 0] = self.vel[:, 0] * self.friction + fx * self.force_scale * dt
+        self.vel[:, 1] = self.vel[:, 1] * self.friction + fy * self.force_scale * dt
+
+        self.pos += self.vel * dt
+        self.pos %= self.box
+
+
+# ---------------------------------------------------------------------------
+# Presets — hand-picked interaction matrices known to produce striking
+# emergent behavior (cells, chases, orbits)
+# ---------------------------------------------------------------------------
+def preset_matrix(name, k, seed):
+    r = np.random.default_rng(seed)
+    if name == "cells":
+        m = -0.3 * np.eye(k) + r.uniform(-0.15, 0.55, (k, k))
+        np.fill_diagonal(m, r.uniform(0.5, 0.9, k))
+        return m
+    if name == "chase":
+        m = np.zeros((k, k))
+        for i in range(k):
+            m[i, i] = r.uniform(0.3, 0.6)
+            m[i, (i + 1) % k] = r.uniform(0.5, 0.9)     # chases the next species
+            m[i, (i - 1) % k] = r.uniform(-0.9, -0.5)   # flees the previous species
+        return m
+    return r.uniform(-1, 1, (k, k))
