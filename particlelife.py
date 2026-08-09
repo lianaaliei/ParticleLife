@@ -131,3 +131,34 @@ def preset_matrix(name, k, seed):
             m[i, (i - 1) % k] = r.uniform(-0.9, -0.5)   # flees the previous species
         return m
     return r.uniform(-1, 1, (k, k))
+
+
+# ---------------------------------------------------------------------------
+# Rendering
+# ---------------------------------------------------------------------------
+def render_run(sim, n_frames, out_prefix, size=760, fade=0.90, save_every=1,
+               warmup=60, glow=True):
+    colors = [hex_to_rgb(c) for c in SPECIES_COLORS[:sim.k]]
+    canvas = np.zeros((size, size, 3), dtype=np.float32)
+    frames = []
+
+    for f in range(warmup):
+        sim.step()
+
+    for frame in range(n_frames):
+        sim.step()
+        canvas *= fade
+
+        px = (sim.pos[:, 0] / sim.box * size).astype(int) % size
+        py = (sim.pos[:, 1] / sim.box * size).astype(int) % size
+
+        for s in range(sim.k):
+            m = sim.species == s
+            if not m.any():
+                continue
+            canvas[py[m], px[m]] = np.maximum(canvas[py[m], px[m]], colors[s] * 1.0)
+            if glow:
+                for ddx, ddy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    xx = (px[m] + ddx) % size
+                    yy = (py[m] + ddy) % size
+                    canvas[yy, xx] = np.maximum(canvas[yy, xx], colors[s] * 0.35)
