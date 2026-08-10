@@ -162,3 +162,41 @@ def render_run(sim, n_frames, out_prefix, size=760, fade=0.90, save_every=1,
                     xx = (px[m] + ddx) % size
                     yy = (py[m] + ddy) % size
                     canvas[yy, xx] = np.maximum(canvas[yy, xx], colors[s] * 0.35)
+
+        if frame % save_every == 0:
+            img_arr = np.clip(canvas, 0, 255).astype(np.uint8)
+            frames.append(Image.fromarray(img_arr))
+        print(f"  frame {frame + 1}/{n_frames}", end="\r")
+    print()
+
+    gif_path = f"{out_prefix}.gif"
+    png_path = f"{out_prefix}.png"
+    frames[-1].save(png_path)
+    keep = frames[-90:] if len(frames) > 90 else frames
+    keep[0].save(gif_path, save_all=True, append_images=keep[1:], duration=40, loop=0)
+    return png_path, gif_path
+
+
+def main():
+    parser = argparse.ArgumentParser(description="ParticleLife — emergent artificial life from simple force rules")
+    parser.add_argument("--particles", type=int, default=1000)
+    parser.add_argument("--species", type=int, default=6)
+    parser.add_argument("--frames", type=int, default=260)
+    parser.add_argument("--preset", choices=["random", "cells", "chase"], default="cells")
+    parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument("--size", type=int, default=760)
+    parser.add_argument("--out", default="particle_life")
+    args = parser.parse_args()
+
+    seed = args.seed if args.seed is not None else int(rng.integers(0, 1_000_000))
+    matrix = None if args.preset == "random" else preset_matrix(args.preset, args.species, seed)
+
+    print(f"Simulating {args.particles} particles, {args.species} species, preset='{args.preset}' (seed={seed})")
+    sim = ParticleLife(n_particles=args.particles, n_species=args.species, seed=seed, matrix=matrix)
+
+    png, gif = render_run(sim, args.frames, args.out, size=args.size)
+    print(f"Saved {png} and {gif}")
+
+
+if __name__ == "__main__":
+    main()
