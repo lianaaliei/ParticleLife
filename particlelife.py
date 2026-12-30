@@ -178,7 +178,7 @@ def render_run(sim, n_frames, out_prefix, size=760, fade=0.90, save_every=1,
 
 
 def main():
-    parser = argparse.ArgumentParser(description="ParticleLife — emergent artificial life from simple force rules")
+    parser = argparse.ArgumentParser(description="ParticleLife · emergent artificial life from simple force rules")
     parser.add_argument("--particles", type=int, default=1000)
     parser.add_argument("--species", type=int, default=6)
     parser.add_argument("--frames", type=int, default=260)
